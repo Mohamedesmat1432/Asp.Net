@@ -1,0 +1,204 @@
+First Week:
+----------
+OOP Concepts
+------------
+1.Encapsulation
+2.Inheritance
+3.Polymorphism
+4.Abstraction
+
+
+1) Encapsulation – التغليف
+إنك تخبي التفاصيل الداخلية للكلاس وت expose بس اللي لازِم.
+
+class Account
+{
+    private decimal balance;
+
+    public void Deposit(decimal amount)
+    {
+        balance += amount;
+    }
+
+    public decimal GetBalance() => balance;
+}
+
+2) Inheritance – الوراثة
+كلاس يرث من كلاس تاني.
+
+class Employee
+{
+    public string Name { get; set; }
+}
+
+class Manager : Employee
+{
+    public int TeamCount { get; set; }
+}
+
+
+3) Polymorphism – تعدد الأشكال
+نفس الدالة لكن سلوك مختلف.
+class Animal
+{
+    public virtual void MakeSound() => Console.WriteLine("Some sound");
+}
+
+class Dog : Animal
+{
+    public override void MakeSound() => Console.WriteLine("Bark");
+}
+
+4) Abstraction – التجريد
+إخفاء التفاصيل المعقدة وإجبار الوراثة على تنفيذ Methods.
+
+abstract class Shape
+{
+    public abstract double Area();
+}
+
+class Circle : Shape
+{
+    public double Radius { get; set; }
+    public override double Area() => Math.PI * Radius * Radius;
+}
+
+Excercise
+
+المطلوب منك:
+
+كلاس Vehicle يكون abstract
+
+خصائص: Model, Year
+
+دالة abstract اسمها Start()
+----
+كلاس Car يرث من Vehicle
+
+إضافي: NumberOfDoors
+
+override لـ Start تطبع: "Car started"
+----
+كلاس Motorcycle يرث من Vehicle
+
+إضافي: HasSideCar (bool)
+
+override لـ Start تطبع: "Motorcycle started"
+----
+اعمل List فيها Vehicles من النوعين وشغّل Start لكل عنصر.
+
+
+using System;
+using System.Collections.Generic;
+
+abstract class Vehicle
+{
+    public string Model { get; set; }
+    public int Year { get; set; }
+
+    // دالة مجردة لازم أي class يرث ينفذها
+    public abstract void Start();
+}
+
+class Car : Vehicle
+{
+    public int NumberOfDoors { get; set; }
+
+    public override void Start()
+    {
+        Console.WriteLine($"Car Started: {Model} ({Year}) - Doors: {NumberOfDoors}");
+    }
+}
+
+class Motorcycle : Vehicle
+{
+    public bool HasSideCar { get; set; }
+
+    public override void Start()
+    {
+        Console.WriteLine($"Motorcycle Started: {Model} ({Year}) - SideCar: {HasSideCar}");
+    }
+}
+
+class Program
+{
+    static void Main()
+    {
+        List<Vehicle> vehicles = new List<Vehicle>()
+        {
+            new Car { Model = "Toyota", Year = 2020, NumberOfDoors = 4 },
+            new Motorcycle { Model = "Harley", Year = 2018, HasSideCar = false }
+        };
+
+        foreach (var vehicle in vehicles)
+        {
+            vehicle.Start(); // هنا بيشتغل Polymorphism
+        }
+    }
+}
+
+
+اليوم الثاني من الأسبوع الأول
+وهو: Delegates – Func – Action – Events
+
+هندرسهم بشكل بسيط + أمثلة عملية + تمرين في الآخر.
+
+الجزء الأول: Delegates
+❗ ما هو الـ Delegate؟
+
+هو نوع (Type) يمثل مرجع لدالة.
+يعني تقدر تخزن دالة جوه متغير وتستدعيها فيما بعد.
+
+public delegate int Calculate(int a, int b);
+
+class Program
+{
+    static int Add(int a, int b) => a + b;
+
+    static void Main()
+    {
+        Calculate calc = Add;
+        Console.WriteLine(calc(5, 3)); // Output: 8
+    }
+}
+
+الجزء الثاني: Func – Action
+
+هما Delegates جاهزين من الـ .NET
+بنستخدمهم بدل ما نعرّف Delegate بنفسنا.
+
+✔️ Func
+
+يرجع قيمة
+آخر بارامتر → نوع الـ return
+
+Func<int, int, int> add = (a, b) => a + b;
+
+Action
+لا يرجع أي قيمة (void)
+
+Action<String> print = (name) => Console.WriteLine(name);
+
+🔵 الجزء الثالث: Events (الأحداث)
+الأحداث مبنية على Delegates —
+بيتم استخدامها لما يحصل “حاجة” داخل النظام ونبلغ كود آخر بيها.
+
+مثال واقعي:
+
+زرار اتضغط → event
+
+data وصلت من السيرفر → event
+
+user عمل login → event
+
+using System;
+
+
+class Alarm {
+    public event Action onAlarmTriggered;
+
+    public void Trigger() {
+        Console.WriteLine("Alarm Triggered");
+        onAlarmTriggered?.Invoke();
+    }
+}

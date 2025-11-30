@@ -1,0 +1,1112 @@
+إنشاء أول مشروع Console
+------------------------
+dotnet new console -n HelloWorldApp
+cd HelloWorldApp
+dotnet run
+
+
+التعامل مع الـ NuGet Packages
+------------------------------
+dotnet add package Newtonsoft.Json
+
+الدرس 5 — بناء برنامج Console منظم (Clean Structure)
+/Services
+   HelloService.cs
+Program.cs
+
+🎓 الدرس 6 — Understanding CLI & Build Process
+-------------------------
+💡 قبل ما نفهم build، لازم تعرف إن .NET Core بيمشي بهذه الدورة:
+-------------------------------
+1) تكتب كودك
+2) الـ Compiler يحوّله IL (Intermediate Language)
+3) الـ CLR يشغّله وقت التنفيذ
+----------------------
+🔧 1 — أوامر CLI الأساسية
+✔ dotnet run
+يشغّل برنامجك مباشرة
+(بيعمل build مؤقت + تنفيذ)
+
+✔ dotnet build
+يبني المشروع ويحوله لملفات DLL
+بس ما يشغلوش.
+ينتج مجلد:
+/bin/Debug/net8.0/
+
+📦 2 — dotnet publish (مهمة جدًا)
+ده الأمر اللي بيعمل برنامجك في شكل ملف نهائي جاهز للتشغيل:
+
+dotnet publish -c Release
+النتيجة داخل:
+/bin/Release/net8.0/publish/
+
+وفيه:
+
+DLL
+ملفات runtime
+ملفات config
+تقدر تبعته للجهاز وتشغله بـ:
+dotnet YourApp.dll
+
+🧠 3 — الفرق بين build و publish
+| الأمر   | ماذا يفعل                 |
+| ------- | ------------------------- |
+| build   | يجهّز ملفات التطوير       |
+| publish | يجهّز نسخة نهائية للتوزيع |
+
+
+✔ 4 — طريقة عمل .NET Core أثناء التشغيل
+كود C# → يتحوّل IL
+وقت التشغيل JIT Compiler يحوّله لمachine code
+CLR يشغّل العملية
+
+----------------------------------
+الدرس 7 — Project Structure & Managing Dependencies
+==========================================
+csproj => Project Configuration File
+OutputType => Type of .net project Exe => Console app
+Target Framework => .net version used
+Implicit Usings  => enable or disable using in any class when called any class or package
+Adding/Removing Packages
+📦 إدارة الحزم (Dependencies)
+-------------------
+✔ إضافة باكدج:
+dotnet add package Newtonsoft.Json
+✔ حذف باكدج:
+dotnet remove package Newtonsoft.Json
+✔ عرض كل الباكدجات:
+dotnet list package
+------------------------
+🧩 Multi-Project Solutions
+===============
+ده معناه إنك تعمل Solution فيها أكثر من مشروع — زي Web API + Layer للبيانات + Layer للخدمات.
+Ex:
+MySolution
+├── Api
+├── Services
+└── Data
+
+لإنشاء Solution:
+dotnet new sln -n MySolution
+إنشاء المشاريع:
+dotnet new console -n Api
+dotnet new classlib -n Services
+dotnet new classlib -n Data
+إضافة المشاريع للـ Solution:
+dotnet sln add Api Services Data
+
+Project Reference:
+------------------
+مثلًا API يحتاج خدمات:
+cd Api
+dotnet add reference ../Services
+
+🎓 الدرس 8 — Exception Handling & Logging في .NET Core
+============================
+🛑 أولًا: Exception Handling
+المسؤولة عن التعامل مع الأخطاء وقت التشغيل بدون ما البرنامج ينهار.
+🔥 1) الأساسيات — try / catch / finally
+-----------------------
+try
+{
+    int number = int.Parse("abc");
+}
+catch (FormatException ex)
+{
+    Console.WriteLine("Invalid number format!");
+}
+finally
+{
+    Console.WriteLine("This will always run.");
+}
+
+🔍 2) Multiple Catch Blocks
+----------------------
+try
+{
+    var arr = new int[2];
+    Console.WriteLine(arr[5]);
+}
+catch (IndexOutOfRangeException e)
+{
+    Console.WriteLine("Index out of range!");
+}
+catch (Exception e)
+{
+    Console.WriteLine($"Unexpected error: {e.Message}");
+}
+
+🎯 3) الرمي اليدوي للأخطاء (Throw)
+----------------------------
+لو في شروط عمل غير صحيحة:
+
+void CheckAge(int age)
+{
+    if (age < 0)
+        throw new ArgumentException("Age cannot be negative");
+}
+
+🧪 4) Custom Exceptions
+-----------------------
+تعريف خطأ خاص بك:
+public class InvalidUserException : Exception
+{
+    public InvalidUserException(string message) : base(message) {}
+}
+طريقة استخدامه:
+throw new InvalidUserException("User data is invalid");
+📝 مثال واقعي
+برنامج يسأل عن رقم ويمنع المدخلات الخطأ:
+try
+{
+    Console.Write("Enter a number: ");
+    int num = int.Parse(Console.ReadLine());
+
+    Console.WriteLine($"The number is {num}");
+}
+catch (FormatException)
+{
+    Console.WriteLine("Please enter a valid integer!");
+}
+catch (Exception ex)
+{
+    Console.WriteLine($"Unkwon error: {ex.Message}");
+}
+
+📣 الآن ننتقل إلى Logging
+-------------------------
+📘 Logging في .NET Core Console
+.NET Core يحتوي Logger جاهز:
+1️⃣ إضافة Logger إلى المشروع
+في Console App نكتب:
+using Microsoft.Extensions.Logging;
+
+class Program
+{
+    static void Main()
+    {
+        using var loggerFactory = LoggerFactory.Create(builder => {
+            builder.AddConsole();
+        });
+
+        ILogger logger = loggerFactory.CreateLogger<Program>();
+        logger.LogInformation("App started");
+        logger.LogWarning("Just a warning");
+        logger.LogError("This is an error log");
+    }
+}
+
+🧩 Logging داخل try/catch
+try
+{
+    int x = int.Parse("abc");
+}
+catch (Exception ex)
+{
+    logger.LogError(ex, "An error occurred while parsing input.");
+}
+
+📂 أنواع Logs المهمة
+| المستوى        | المعنى              |
+| -------------- | ------------------- |
+| LogTrace       | تفاصيل جدًا (Debug) |
+| LogDebug       | معلومات للمطور      |
+| LogInformation | تشغيل عادي          |
+| LogWarning     | تحذير               |
+| LogError       | خطأ                 |
+| LogCritical    | خطأ خطير            |
+
+
+🎁 مثال كامل يجمع Exceptions + Logging
+---------------------
+using Microsoft.Extensions.Logging;
+
+class Program
+{
+    static void Main()
+    {
+        using var loggerFactory = LoggerFactory.Create(builder =>
+        {
+            builder.AddConsole();
+        });
+
+        ILogger logger = loggerFactory.CreateLogger<Program>();
+
+        try
+        {
+            Console.Write("Enter age: ");
+            int age = int.Parse(Console.ReadLine());
+            
+            if (age < 0)
+                throw new ArgumentException("Age cannot be negative");
+
+            logger.LogInformation("Age entered successfully");
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error while processing age input");
+        }
+    }
+}
+
+الدرس 9 — File Handling & Serialization (JSON في .NET Core
+------------------------
+هنعمل:
+قراءة الملفات
+كتابة الملفات
+حفظ البيانات JSON
+التحويل بين Object ↔ JSON
+
+🗂 أولًا: File Handling في .NET Core
+.NET Core يوفر كلاس جاهز للتعامل مع الملفات:
+✔️ System.IO
+أهم الكلاسات:
+File, FileInfo, Directory, Path
+
+🔧 1) كتابة ملف
+using System.IO;
+
+File.WriteAllText("data.txt", "Hello from .NET Core!");
+لو الملف مش موجود → بينشأ تلقائيًا
+لو موجود → بيتم الكتابة عليه.
+
+📖 2) قراءة ملف
+string content = File.ReadAllText("data.txt");
+Console.WriteLine(content);
+
+🧱 3) إضافة نص للملف بدل ما تكتب عليه
+File.AppendAllText("data.txt", "\nNew Line Added");
+
+🗂 4) كتابة عدة أسطر في ملف
+string[] lines = {"Line 1","Line 2"};
+File.WriteAllLines("data.txt", lines);
+
+📚 5) قراءة الأسطر
+var lines = File.ReadALlLines("data.txt");
+foreach(var line in lines) {
+    Console.WriteLine(line);
+}
+
+🚨 6) التعامل مع الأخطاء أثناء القراءة والكتابة
+try
+{
+    string text = File.ReadAllText("unknown.txt");
+}
+catch (FileNotFoundException)
+{
+    Console.WriteLine("File not found!");
+}
+
+🌐 ثانيًا: JSON Serialization
+هنتعامل مع JSON باستخدام مكتبة System.Text.Json (موجودة افتراضيًا).
+🧩 1) تحويل Object → JSON (Serialize)
+using System.Text.Json;
+
+var person = new
+{
+    Name = "Ali",
+    Age = 25
+};
+
+string json = JsonSerializer.Serialize(person);
+Console.WriteLine(json);
+
+🧩 2) تحويل JSON → Object (Deserialize)
+نحتاج Class يمثل الشكل:
+public class Person
+{
+    public string Name { get; set; }
+    public int Age { get; set; }
+}
+استخدامه:
+string json = "{\"Name\":\"Ali\",\"Age\":25}";
+Person person = JsonSerializer.Deserialize<Person>(json);
+Console.WriteLine(person.Name);  // Ali
+
+🗂 3) حفظ Object في ملف JSON
+var person = new Person
+{
+    Name = "Sara",
+    Age = 30
+};
+
+string json = JsonSerializer.Serialize(person);
+File.WriteAllText("person.json", json);
+
+📖 4) قراءة JSON من ملف وتحويله إلى Object
+string json = File.ReadAllText("person.json");
+Person p = JsonSerializer.Deserialize<Person>(json);
+Console.WriteLine($"{p.Name} - {p.Age}");
+
+📁 5) Pretty JSON (منسّق)
+var options = new JsonSerializerOptions
+{
+    WriteIndented = true
+};
+
+string json = JsonSerializer.Serialize(person, options);
+Console.WriteLine(json);
+
+🎁 مثال كامل: حفظ وإعادة تحميل قائمة مستخدمين
+👥 Class
+public class User
+{
+    public string Name { get; set; }
+    public int Age { get; set; }
+}
+📝 Code كامل
+using System.Text.Json;
+
+// Create users list
+var users = new List<User>
+{
+    new User { Name = "Ali", Age = 22 },
+    new User { Name = "Sara", Age = 30 }
+};
+
+// Serialize to JSON
+string json = JsonSerializer.Serialize(users, new JsonSerializerOptions { WriteIndented = true });
+
+// Save to file
+File.WriteAllText("users.json", json);
+
+// Read again
+string jsonFromFile = File.ReadAllText("users.json");
+
+// Deserialize
+var loadedUsers = JsonSerializer.Deserialize<List<User>>(jsonFromFile);
+
+// Print loaded users
+foreach (var u in loadedUsers)
+{
+    Console.WriteLine($"{u.Name} - {u.Age}");
+}
+
+الدرس 10 — Classes, Interfaces, and Clean Architecture Basics (مدخل للتنظيم الاحترافي)
+ده درس مهم جدًا لأن أي مشروع حقيقي كبير لازم يكون منظم بطريقة صحيحة، وفهم الـ OOP + Interfaces + Clean Architecture هو سر استقرار وصيانة التطبيقات.
+🧱 1️⃣ Classes — الأساس
+public class User
+{
+    // Properties
+    public string Name { get; set; }
+    public int Age { get; set; }
+
+    // Constructor
+    public User(string name, int age)
+    {
+        Name = name;
+        Age = age;
+    }
+
+    // Method
+    public void SayHello()
+    {
+        Console.WriteLine($"Hello, my name is {Name} and I am {Age} years old.");
+    }
+}
+استخدام Class
+var user = new User("Ali", 25);
+user.SayHello();
+
+
+🛠 2️⃣ Interfaces — العقد (Contracts)
+Interface عبارة عن “عقد” يحدد ما يجب أن يقدمه الكلاس دون تحديد كيفية التنفيذ.
+
+public interface ILoggerService
+{
+    void LogInfo(string message);
+    void LogError(string message);
+}
+Exs:
+----
+Class ينفذ Interface
+----------------
+public class ConsoleLogger : ILoggerService
+{
+    public void LogInfo(string message)
+    {
+        Console.WriteLine($"INFO: {message}");
+    }
+
+    public void LogError(string message)
+    {
+        Console.WriteLine($"ERROR: {message}");
+    }
+}
+
+استخدام Interface
+-----------------
+ILoggerService logger = new ConsoleLogger();
+logger.LogInfo("Application started");
+
+الميزة: ممكن تغيّر طريقة الـ Logging بدون تغيير باقي الكود، ده أساس Dependency Inversion.
+
+🏗 3️⃣ Clean Architecture Basics
+الفكرة: نفصل المشروع إلى طبقات (Layers) للحفاظ على تنظيم الكود.
+الطبقات الأساسية:
+
+1. Entities / Domain
+الـ Classes الأساسية (مثل User, Product)
+قواعد العمل الأساسية
+
+2. Interfaces / Contracts
+أي عقد بين الطبقات (مثل ILogger, IRepository)
+
+3. Services / Business Logic
+المنطق الخاص بالتطبيق (مثل UserService)
+
+4. Infrastructure / Data Access
+التعامل مع قواعد البيانات أو ملفات JSON
+
+5. Presentation / UI
+Console, Web API, WPF, Blazor
+---------------
+📁 مثال لهيكلة مشروع صغير
+MyApp
+├── Domain
+│   └── User.cs
+├── Interfaces
+│   └── ILoggerService.cs
+├── Services
+│   └── UserService.cs
+├── Infrastructure
+│   └── FileLogger.cs
+└── Program.cs
+🔄 مثال عملي صغير — استخدام الطبقات معًا
+ILoggerService.cs
+public interface ILoggerService
+{
+    void Log(string message);
+}
+FileLogger.cs (Infrastructure)
+using System.IO;
+
+public class FileLogger : ILoggerService
+{
+    private readonly string _filePath = "log.txt";
+
+    public void Log(string message)
+    {
+        File.AppendAllText(_filePath, message + "\n");
+    }
+}
+
+UserService.cs (Business Logic)
+public class UserService
+{
+    private readonly ILoggerService _logger;
+
+    public UserService(ILoggerService logger)
+    {
+        _logger = logger;
+    }
+
+    public void CreateUser(string name, int age)
+    {
+        // Logic
+        _logger.Log($"User created: {name}, {age}");
+    }
+}
+Program.cs (Presentation)
+
+class Program
+{
+    static void Main()
+    {
+        ILoggerService logger = new FileLogger();
+        var userService = new UserService(logger);
+
+        userService.CreateUser("Ali", 25);
+
+        Console.WriteLine("User created and logged!");
+    }
+}
+
+🚀 الدرس القادم (11): Dependency Injection in .NET Core
+-----------------------------
+هنتعلم طريقة تمرير الـ Services والكلاسات بدون إنشاء كائنات مباشرة داخل Program.cs، ده الأساس في مشاريع Web API أو Console Apps كبيرة.
+
+🔧 DI في Console App
+.NET Core يدعم DI حتى في Console Apps.
+تثبيت الحزمة الأساسية
+dotnet add package Microsoft.Extensions.DependencyInjection
+
+مثال عملي:
+using Microsoft.Extensions.DependencyInjection;
+
+// Interfaces
+public interface ILoggerService
+{
+    void Log(string message);
+}
+
+// Implementation
+public class ConsoleLogger : ILoggerService
+{
+    public void Log(string message) => Console.WriteLine($"LOG: {message}");
+}
+
+// Service
+public class UserService
+{
+    private readonly ILoggerService _logger;
+
+    public UserService(ILoggerService logger)
+    {
+        _logger = logger;
+    }
+
+    public void CreateUser(string name)
+    {
+        _logger.Log($"User created: {name}");
+    }
+}
+
+// Program
+class Program
+{
+    static void Main()
+    {
+        // 1. Setup DI container
+        var services = new ServiceCollection();
+        services.AddSingleton<ILoggerService, ConsoleLogger>();
+        services.AddTransient<UserService>(); // transient = new instance every time
+
+        var provider = services.BuildServiceProvider();
+
+        // 2. Resolve UserService
+        var userService = provider.GetService<UserService>();
+
+        userService.CreateUser("Ali");
+    }
+}
+
+📝 أنواع الـ Services في DI
+---------------------------
+| نوع       | معنى                                    |
+| --------- | --------------------------------------- |
+| Singleton | نسخة واحدة طوال عمر التطبيق             |
+| Transient | نسخة جديدة كل مرة تطلبها                |
+| Scoped    | نسخة واحدة لكل scope (عادة Web Request) |
+
+🔄 مميزات DI
+-------------
+Loose Coupling — يقلل الربط بين الكلاسات
+قابلية الاختبار — يمكن عمل Mock للـ Dependencies بسهولة
+مرونة التغيير — تغيّر Implementation بدون تعديل الكود الأساسي
+تنظيم أفضل للمشاريع الكبيرة
+---------------------
+🎯 مثال عملي متقدم
+لو عندك عدة Logger:
+services.AddSingleton<ILoggerService, ConsoleLogger>();
+services.AddSingleton<ILoggerService, FileLogger>();
+يمكنك اختيار أي Logger عند إنشاء Service أو استخدام IEnumerable<ILoggerService> للتعامل مع الكل.
+---------------------------------------------
+🚀 الدرس القادم (12):
+=======================
+Logging & Configuration in Real-World .NET Core Apps
+هنتعلم دمج DI مع Logging حقيقي وملفات إعدادات (appsettings.json).
+نستخدم Logging بشكل احترافي
+نقرأ الإعدادات من appsettings.json
+ندمج الـ DI مع Logging و Configuration
+
+🗂 1️⃣ إنشاء appsettings.json
+في مشروع Console جديد، أنشئ ملف باسم:
+appsettings.json
+مثال محتوى:
+{
+  "AppSettings": {
+    "AppName": "MyAwesomeApp",
+    "Version": "1.0.0"
+  },
+  "Logging": {
+    "LogLevel": "Information"
+  }
+}
+🔧 2️⃣ تثبيت الحزم المطلوبة
+dotnet add package Microsoft.Extensions.Configuration
+dotnet add package Microsoft.Extensions.Configuration.Json
+dotnet add package Microsoft.Extensions.Logging
+dotnet add package Microsoft.Extensions.DependencyInjection
+
+🧩 3️⃣ إعداد DI + Logging + Configuration
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+// Setup DI container
+var services = new ServiceCollection();
+
+// 1. Configuration
+var configuration = new ConfigurationBuilder()
+    .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
+    .Build();
+
+services.AddSingleton<IConfiguration>(configuration);
+
+// 2. Logging
+services.AddLogging(builder =>
+{
+    builder.AddConsole();
+    builder.SetMinimumLevel(LogLevel.Information);
+});
+
+// 3. Add services
+services.AddTransient<App>();
+
+var provider = services.BuildServiceProvider();
+
+// Run app
+var app = provider.GetService<App>();
+app.Run();
+
+🏗 4️⃣ إنشاء Service/App يقرأ الإعدادات ويستخدم Logging
+public class App
+{
+    private readonly ILogger<App> _logger;
+    private readonly IConfiguration _config;
+
+    public App(ILogger<App> logger, IConfiguration config)
+    {
+        _logger = logger;
+        _config = config;
+    }
+
+    public void Run()
+    {
+        var appName = _config["AppSettings:AppName"];
+        var version = _config["AppSettings:Version"];
+
+        _logger.LogInformation($"Starting {appName} v{version}");
+        _logger.LogWarning("This is just a warning example!");
+        _logger.LogError("This is an error example!");
+    }
+}
+
+🔄 5️⃣ شرح سريع
+ConfigurationBuilder → يقرأ ملفات JSON أو متغيرات البيئة
+ILogger → يستخدم لإرسال الرسائل على Console أو ملفات
+DI → يحقن ILogger<App> و IConfiguration للكلاس App
+ReloadOnChange → أي تعديل في JSON يتحدث تلقائيًا بدون إعادة تشغيل التطبيق
+----------------------------
+🎓 الدرس 13 — Entity Framework Core Basics (Code First + CRUD)
+ده درس مهم جدًا لإنشاء قاعدة بيانات والتعامل معها بطريقة احترافية باستخدام EF Core في .NET Core.
+=======================
+🗂 1️⃣ تثبيت الحزم المطلوبة
+dotnet add package Microsoft.EntityFrameworkCore
+dotnet add package Microsoft.EntityFrameworkCore.Sqlite
+dotnet add package Microsoft.EntityFrameworkCore.Tools
+
+🏗 2️⃣ إنشاء الـ DbContext
+DbContext هو الكلاس المسؤول عن التواصل مع قاعدة البيانات.
+
+using Microsoft.EntityFrameworkCore;
+
+public class AppDbContext : DbContext
+{
+    public DbSet<User> Users { get; set; }
+
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        optionsBuilder.UseSqlite("Data Source=app.db");
+    }
+}
+
+🧩 3️⃣ إنشاء الـ Entity (Class يمثل جدول)
+public class User
+{
+    public int Id { get; set; }   // Primary Key
+    public string Name { get; set; }
+    public int Age { get; set; }
+}
+
+🔧 4️⃣ إنشاء قاعدة البيانات (Code First)
+dotnet ef migrations add InitialCreate
+dotnet ef database update
+
+InitialCreate → اسم الـ Migration
+database update → ينشئ قاعدة البيانات والجداول
+
+📝 5️⃣ العمليات الأساسية CRUD
+
+✔ Create (إضافة بيانات)
+using var db = new AppDbContext();
+var user = new User { Name = "Ali", Age = 25 };
+db.Users.Add(user);
+db.SaveChanges();
+
+✔ Read (قراءة البيانات)
+var users = db.Users.ToList();
+
+foreach (var u in users)
+    Console.WriteLine($"{u.Id} - {u.Name} - {u.Age}");
+
+✔ Update (تعديل بيانات)
+var user = db.Users.First();
+user.Age = 26;
+db.SaveChanges();
+
+✔ Delete (حذف بيانات)
+var user = db.Users.First();
+db.Users.Remove(user);
+db.SaveChanges();
+
+🔄 6️⃣ استخدام LINQ مع EF Core
+var adults = db.Users.Where(u => u.Age >= 18).ToList();
+
+📂 7️⃣ مثال كامل
+using var db = new AppDbContext();
+
+// Create
+db.Users.Add(new User { Name = "Sara", Age = 30 });
+db.SaveChanges();
+
+// Read
+var users = db.Users.ToList();
+foreach (var u in users)
+    Console.WriteLine($"{u.Id} - {u.Name} - {u.Age}");
+
+// Update
+var firstUser = db.Users.First();
+firstUser.Age = 35;
+db.SaveChanges();
+
+// Delete
+db.Users.Remove(firstUser);
+db.SaveChanges();
+
+-----------------------
+🚀 الدرس القادم (14):
+
+ASP.NET Core Web API Basics
+هنتعلم إنشاء Web API، Controllers، Routing، وIntegration مع EF Core.
+------------------
+
+🗂 1️⃣ إنشاء مشروع Web API
+dotnet new webapi -n MyApi
+cd MyApi
+
+🔧 2️⃣ بنية مشروع Web API
+s → نقطة البداية وضبط الـ DI
+Controllers/ → المكان اللي بنضع فيه الـ Controllers (Endpoints)
+Models/ → Entities أو DTOs
+Data/ → DbContext (قاعدة البيانات)
+
+🏗 3️⃣ إنشاء DbContext و Entity
+// Models/User.cs
+public class User
+{
+    public int Id { get; set; }
+    public string Name { get; set; }
+    public int Age { get; set; }
+}
+
+// Data/AppDbContext.cs
+using Microsoft.EntityFrameworkCore;
+
+public class AppDbContext : DbContext
+{
+    public AppDbContext(DbContextOptions<AppDbContext> options)
+        : base(options) { }
+
+    public DbSet<User> Users { get; set; }
+}
+
+🔌 4️⃣ ضبط DI و EF Core في Program.cs
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Add services
+builder.Services.AddControllers();
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlite("Data Source=app.db"));
+
+var app = builder.Build();
+
+// Configure
+app.MapControllers();
+
+app.Run();
+----
+🧩 5️⃣ إنشاء Controller
+// Controllers/UsersController.cs
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+[ApiController]
+[Route("api/[controller]")]
+public class UsersController : ControllerBase
+{
+    private readonly AppDbContext _db;
+
+    public UsersController(AppDbContext db)
+    {
+        _db = db;
+    }
+
+    // GET api/users
+    [HttpGet]
+    public async Task<IEnumerable<User>> Get()
+    {
+        return await _db.Users.ToListAsync();
+    }
+
+    // GET api/users/1
+    [HttpGet("{id}")]
+    public async Task<ActionResult<User>> Get(int id)
+    {
+        var user = await _db.Users.FindAsync(id);
+        if (user == null) return NotFound();
+        return user;
+    }
+
+    // POST api/users
+    [HttpPost]
+    public async Task<ActionResult<User>> Post(User user)
+    {
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync();
+        return CreatedAtAction(nameof(Get), new { id = user.Id }, user);
+    }
+
+    // PUT api/users/1
+    [HttpPut("{id}")]
+    public async Task<IActionResult> Put(int id, User user)
+    {
+        if (id != user.Id) return BadRequest();
+
+        _db.Entry(user).State = EntityState.Modified;
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
+    // DELETE api/users/1
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var user = await _db.Users.FindAsync(id);
+        if (user == null) return NotFound();
+
+        _db.Users.Remove(user);
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+}
+-------
+🔄 6️⃣ تشغيل الـ API
+dotnet run
+{
+  "name": "Ali",
+  "age": 25
+}
+
+curl
+
+🚀 الدرس القادم (15):
+
+Advanced ASP.NET Core Features
+--------------
+Middleware
+Routing Advanced
+DTOs + AutoMapper
+Validation
+
+🛠 1️⃣ Middleware
+Middleware عبارة عن كود ينفذ قبل أو بعد معالجة الطلبات في الـ pipeline.
+
+مثال: Logging Middleware
+
+public class LoggingMiddleware
+{
+    private readonly RequestDelegate _next;
+    private readonly ILogger<LoggingMiddleware> _logger;
+
+    public LoggingMiddleware(RequestDelegate next, ILogger<LoggingMiddleware> logger)
+    {
+        _next = next;
+        _logger = logger;
+    }
+
+    public async Task Invoke(HttpContext context)
+    {
+        _logger.LogInformation($"Request: {context.Request.Method} {context.Request.Path}");
+        await _next(context); // call next middleware
+        _logger.LogInformation($"Response Status: {context.Response.StatusCode}");
+    }
+}
+تسجيل Middleware في Program.cs
+app.UseMiddleware<LoggingMiddleware>();
+كل طلب يمر من هنا قبل الوصول للـ Controller.
+
+🗺 2️⃣ Advanced Routing
+يمكنك استخدام Route Parameters، Query Strings، وCustom Routes.
+[HttpGet("byname/{name}")]
+public async Task<ActionResult<User>> GetByName(string name)
+{
+    var user = await _db.Users.FirstOrDefaultAsync(u => u.Name == name);
+    if (user == null) return NotFound();
+    return user;
+}
+
+📦 3️⃣ DTOs (Data Transfer Objects)
+DTOs مهمة لفصل الـ Model الحقيقي عن البيانات المرسلة أو المستقبلة من الـ API.
+
+public class UserDto
+{
+    public string Name { get; set; }
+    public int Age { get; set; }
+}
+
+🔄 4️⃣ AutoMapper
+تسهل التحويل بين Entity ↔ DTO.
+dotnet add package AutoMapper.Extensions.Microsoft.DependencyInjection
+
+Setup AutoMapper
+using AutoMapper;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddAutoMapper(typeof(Program));
+
+إنشاء Mapping Profile
+public class MappingProfile : Profile
+{
+    public MappingProfile()
+    {
+        CreateMap<User, UserDto>().ReverseMap();
+    }
+}
+
+استخدام AutoMapper في Controller
+private readonly IMapper _mapper;
+
+public UsersController(AppDbContext db, IMapper mapper)
+{
+    _db = db;
+    _mapper = mapper;
+}
+
+[HttpGet]
+public async Task<IEnumerable<UserDto>> Get()
+{
+    var users = await _db.Users.ToListAsync();
+    return _mapper.Map<List<UserDto>>(users);
+}
+
+✅ 5️⃣ Validation
+يمكنك استخدام Data Annotations للتحقق من صحة البيانات.
+public class UserDto
+{
+    [Required]
+    [StringLength(50)]
+    public string Name { get; set; }
+
+    [Range(1, 120)]
+    public int Age { get; set; }
+}
+------------------------------
+🚀 الدرس القادم (16):
+Authentication & Authorization (JWT + Role-Based Access)
+هنتعلم حماية الـ API باستخدام JWT Tokens وإدارة صلاحيات المستخدمين.
+--------------------
+🗝 1️⃣ JWT (JSON Web Token)
+JWT عبارة عن توكين مشفر يحمل بيانات المستخدم، يستخدم للتحقق من الهوية في الـ API.
+يتكون من ثلاثة أجزاء: Header, Payload, Signature
+يستخدم للتحقق من الهوية بدون الحاجة للجلسات (Stateless)
+
+🔧 2️⃣ تثبيت الحزم المطلوبة
+dotnet add package Microsoft.AspNetCore.Authentication.JwtBearer
+
+🏗 3️⃣ إعداد JWT Authentication في Program.cs
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// JWT Authentication
+builder.Services.AddAuthentication(options =>
+{
+    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+})
+.AddJwtBearer(options =>
+{
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = false, // for simplicity
+        ValidateAudience = false,
+        ValidateLifetime = true,
+        ValidateIssuerSigningKey = true,
+        IssuerSigningKey = new SymmetricSecurityKey(
+            Encoding.UTF8.GetBytes("MySuperSecretKey123!"))
+    };
+});
+
+builder.Services.AddAuthorization();
+
+var app = builder.Build();
+
+app.UseAuthentication(); // must be before UseAuthorization
+app.UseAuthorization();
+
+app.MapControllers();
+
+app.Run();
+
+ملاحظة: المفتاح السري يجب تخزينه بشكل آمن (appsettings.json أو Secret Manager)
+
+
+🧩 4️⃣ إنشاء Token في Controller
+
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.Tokens;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
+
+[ApiController]
+[Route("api/[controller]")]
+public class AuthController : ControllerBase
+{
+    [HttpPost("login")]
+    public IActionResult Login([FromBody] UserLoginDto dto)
+    {
+        // هنا تحقق من اسم المستخدم وكلمة السر (يمكن من DB)
+        if (dto.Username != "admin" || dto.Password != "123") 
+            return Unauthorized();
+
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.Name, dto.Username),
+            new Claim(ClaimTypes.Role, "Admin")
+        };
+
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("MySuperSecretKey123!"));
+        var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+        var token = new JwtSecurityToken(
+            claims: claims,
+            expires: DateTime.Now.AddHours(1),
+            signingCredentials: creds
+        );
+
+        return Ok(new { token = new JwtSecurityTokenHandler().WriteToken(token) });
+    }
+}
+
+public class UserLoginDto
+{
+    public string Username { get; set; }
+    public string Password { get; set; }
+}
+
+🔒 5️⃣ حماية Endpoints بـ Role-Based Access
+[Authorize(Roles = "Admin")]
+[HttpGet("secret")]
+public IActionResult GetSecret()
+{
+    return Ok("This is a secret data only for Admin!");
+}
+
