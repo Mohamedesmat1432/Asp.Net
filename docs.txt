@@ -195,10 +195,20 @@ using System;
 
 
 class Alarm {
-    public event Action onAlarmTriggered;
+    public event Action OnAlarmTriggered;
 
     public void Trigger() {
         Console.WriteLine("Alarm Triggered");
-        onAlarmTriggered?.Invoke();
+        OnAlarmTriggered?.Invoke();
+    }
+}
+
+class Program {
+    static void Main() {
+        Alarm alarm = new Alarm();
+
+        alarm.OnAlarmTriggered += () => Console.WriteLine("Send SMS alert");
+        alarm.OnAlarmTriggered += () => Console.WriteLine("Send Email alert");
+        alarm.Trigger();
     }
 }
