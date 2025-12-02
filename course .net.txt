@@ -1110,3 +1110,951 @@ public IActionResult GetSecret()
     return Ok("This is a secret data only for Admin!");
 }
 
+------------------------------------------------------
+🎓 الدرس 17 — Unit Testing & Integration Testing in .NET Core
+=================================
+الدرس ده مهم جدًا لأي مطور محترف، لأنه هنتعلم إزاي نتأكد إن الكود شغال بدون أخطاء من خلال:
+Unit Tests → اختبار جزء صغير من الكود (Service/Method)
+Integration Tests → اختبار الـ API ككل (Endpoints + DB + Pipeline)
+هنستخدم إطار العمل الأقوى: xUnit.
+
+
+🧪 1️⃣ إنشاء مشروع اختبارات
+--------------------------
+dotnet new xunit -n MyApi.Tests
+dotnet sln add MyApi.Tests
+dotnet add MyApi.Tests reference MyApi
+
+🛠 2️⃣ Unit Testing — Testing Services
+public class MathService
+{
+    public int Add(int a, int b) => a + b;
+}
+
+
+using Xunit;
+
+public class MathServiceTests
+{
+    [Fact]
+    public void Add_ReturnsCorrectSum()
+    {
+        // Arrange
+        var service = new MathService();
+        
+        // Act
+        var result = service.Add(3, 5);
+        
+        // Assert
+        Assert.Equal(8, result);
+    }
+}
+
+✔ تشغيل الاختبارات:
+dotnet test
+
+🧪 3️⃣ Unit Testing with Mocking (Moq)
+أحيانًا الخدمة تعتمد على Service أخرى، فنستخدم Mocking.
+
+dotnet add MyApi.Tests package Moq
+
+مثال:
+public interface IMessageSender
+{
+    void Send(string message);
+}
+
+public class NotificationService
+{
+    private readonly IMessageSender _sender;
+
+    public NotificationService(IMessageSender sender)
+    {
+        _sender = sender;
+    }
+
+    public void Notify(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+            throw new Exception("Empty");
+
+        _sender.Send(text);
+    }
+}
+
+
+الاختبار باستخدام Mock:
+public class NotificationServiceTests
+{
+    [Fact]
+    public void Notify_Calls_Sender()
+    {
+        var mock = new Moq.Mock<IMessageSender>();
+        var service = new NotificationService(mock.Object);
+
+        service.Notify("Hello");
+
+        mock.Verify(s => s.Send("Hello"), Times.Once);
+    }
+}
+
+
+🔄 4️⃣ Integration Testing — اختبار الـ API بالكامل
+dotnet add MyApi.Tests package Microsoft.AspNetCore.Mvc.Testing
+dotnet add MyApi.Tests package Microsoft.EntityFrameworkCore.InMemory
+
+🚀 5️⃣ إعداد WebApplicationFactory
+ده بيشغل الـ API بالكامل داخل الاختبار.
+
+using Microsoft.AspNetCore.Mvc.Testing;
+
+public class ApiFactory : WebApplicationFactory<Program> { }
+--------------------------
+📡 6️⃣ اختبار Endpoint فعليًا
+
+using System.Net;
+using System.Net.Http.Json;
+using Xunit;
+
+public class UsersApiTests : IClassFixture<ApiFactory>
+{
+    private readonly HttpClient _client;
+
+    public UsersApiTests(ApiFactory factory)
+    {
+        _client = factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task GetUsers_ReturnsSuccess()
+    {
+        var response = await _client.GetAsync("/api/users");
+        
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateUser_ReturnsCreated()
+    {
+        var user = new { name = "Ali", age = 20 };
+
+        var response = await _client.PostAsJsonAsync("/api/users", user);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+}
+
+-----------------------------------------------
+🎓 الدرس 18 — Docker & Containerizing .NET Applications
+=========================================
+في الدرس ده هنتعلم تشغيل مشروع .NET Core داخل Docker Container، وهي خطوة أساسية لأي نشر (Deployment) احترافي.
+----------------
+هنمشي بالترتيب:
+-----------------
+تثبيت Docker
+إنشاء Dockerfile
+بناء Image
+تشغيل Container
+عمل Publish حقيقي
+Docker Compose
+
+-----------------
+🐳 1️⃣ ما هو Docker؟
+--------------------
+Docker هو منصة تشغّل تطبيقك داخل Container منعزل، يحتوي:
+نظام تشغيل خفيف
+كل التبعيات (Dependencies)
+نسخة ثابتة من التطبيق
+
+هذا يجعل التطبيق يشتغل:
+نفس الشكل على كل الأجهزة (Development → Production).
+
+
+📦 2️⃣ إضافة Dockerfile إلى مشروع .NET API
+افترض مشروع اسمه MyApi.
+في جذر المشروع، أنشئ ملف اسمه:
+Dockerfile
+# ---------------------------------
+# 1. Build Stage
+# ---------------------------------
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+
+COPY *.csproj .
+RUN dotnet restore
+
+COPY . .
+RUN dotnet publish -c Release -o /app
+
+# ---------------------------------
+# 2. Runtime Stage
+# ---------------------------------
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
+WORKDIR /app
+
+COPY --from=build /app .
+
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "MyApi.dll"]
+
+✔ Stage 1 → يبني التطبيق
+✔ Stage 2 → يشغل النسخة الـ Published فقط
+✔ استخدام Multi-stage يجعل الحجم صغير جدًا
+
+🔧 3️⃣ بناء Docker Image
+docker build -t myapi .
+
+▶️ 4️⃣ تشغيل Container
+docker run -p 8080:8080 myapi
+افتح المتصفح:
+http://localhost:8080
+
+
+🚀 5️⃣ تشغيل الحاوية في Background
+docker run -d -p 8080:8080 myapi
+-d → Detached mode (خلفية)
+
+🛢 6️⃣ Docker + Database (Docker Compose)
+لدمج API مع Database (مثل SQL Server أو PostgreSQL) نستخدم Compose.
+أنشئ ملف:
+docker-compose.yml
+version: "3.9"
+
+services:
+  api:
+    build: .
+    container_name: myapi
+    ports:
+      - "8080:8080"
+    depends_on:
+      - db
+    environment:
+      ConnectionStrings__Default: "Server=db;Database=TestDb;User=sa;Password=Pass@123;TrustServerCertificate=true;"
+      
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sqldb
+    environment:
+      SA_PASSWORD: "Pass@123"
+      ACCEPT_EULA: "Y"
+    ports:
+      - "1433:1433"
+
+docker compose up
+
+✔ ستُنشأ الحاويتان:
+-------------------
+API
+SQL Server
+✔ API سيستخدم DB داخل الشبكة الداخلية.
+
+📁 7️⃣ لماذا Docker مهم جدًا؟
+
+نشر التطبيقات يكون أسهل
+
+نفس البيئة في كل مكان
+
+CI/CD جاهز بسهولة
+
+تشغيل التطبيقات المعقدة بضغط زر
+
+تشغيل DB + API + Workers في Compose
+----------------------------------------------
+🎓 الدرس 19 — CI/CD Pipeline using GitHub Actions (Build + Test + Docker Deploy)
+===========================
+في الدرس ده هتتعلّم إزاي تعمل Pipeline احترافي على GitHub Actions يقوم تلقائيًا بـ:
+Build لمشروعك .NET
+تشغيل Tests
+بناء Docker Image
+رفع Docker Image إلى Docker Hub
+نشر التطبيق (Deployment) — اختياري
+هذا يعتبر جزء أساسي لأي فريق محترف DevOps + Backen
+
+🧰 1️⃣ تجهيز المشروع
+قبل بدء الـ Pipeline، تأكد إن مشروعك يحتوي:
+✔ مشروع API
+✔ مشروع Tests (xUnit)
+✔ ملف Dockerfile
+
+🪪 2️⃣ إعداد Secrets على GitHub
+اذهب إلى:
+Repo → Settings → Secrets → Actions
+وأضف:
+DOCKER_USERNAME → اسم حسابك على Docker Hub
+DOCKER_PASSWORD → باسورد Docker Hub
+
+⚙️ 3️⃣ إنشاء GitHub Actions Workflow
+في المشروع، أنشئ المجلد:
+.github/workflows/
+داخل المجلد انشا ملف
+ci-cd.yml
+
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build-test-docker:
+    runs-on: ubuntu-latest
+
+    steps:
+
+    # Checkout Code
+    - name: Checkout repository
+      uses: actions/checkout@v3
+
+    # Install .NET SDK
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v3
+      with:
+        dotnet-version: "8.0.x"
+
+    # Restore Dependencies
+    - name: Restore dependencies
+      run: dotnet restore
+
+    # Build
+    - name: Build
+      run: dotnet build --configuration Release --no-restore
+
+    # Run Tests
+    - name: Run Tests
+      run: dotnet test --no-build --verbosity normal
+
+    # Login to Docker Hub
+    - name: Login to Docker Hub
+      uses: docker/login-action@v2
+      with:
+        username: ${{ secrets.DOCKER_USERNAME }}
+        password: ${{ secrets.DOCKER_PASSWORD }}
+
+    # Build Docker Image
+    - name: Build Docker image
+      run: docker build -t ${{ secrets.DOCKER_USERNAME }}/myapi:latest .
+
+    # Push Docker Image
+    - name: Push Docker image
+      run: docker push ${{ secrets.DOCKER_USERNAME }}/myapi:latest
+
+🔍 4️⃣ ماذا يفعل الـ pipeline؟
+1) Checkout
+يسحب الكود من GitHub.
+
+2) Setup .NET
+يثبّت .NET 8.
+
+3) Restore
+تحميل Packages.
+
+4) Build
+يبني المشروع.
+
+5) Test
+يشغّل مشروع الاختبارات بالكامل.
+
+6) Login to Docker Hub
+تسجيل الدخول باستخدام Secrets.
+
+7) Build Docker Image
+بناء image من Dockerfile.
+
+8) Push Docker Image
+رفع الـ image إلى Docker Hub.
+
+----------------------------
+🐳 5️⃣ اختبار Docker Image
+بعد نجاح الـ pipeline، جرب:
+
+docker pull yourusername/myapi:latest
+docker run -p 8080:8080 yourusername/myapi:latest
+
+------------------------
+🛰 6️⃣ نشر (Deployment) إلى Server
+🟦 اختياري، لكن لو عايز تعمل نشر تلقائي، ممكن نضيف خطوة SSH:
+- name: Deploy to server
+  uses: appleboy/ssh-action@v1.0.0
+  with:
+    host: ${{ secrets.SERVER_IP }}
+    username: ${{ secrets.SERVER_USER }}
+    key: ${{ secrets.SERVER_KEY }}
+    script: |
+      docker pull yourusername/myapi:latest
+      docker stop myapi || true
+      docker rm myapi || true
+      docker run -d --name myapi -p 8080:8080 yourusername/myapi:latest
+
+
+هذا السكربت:
+✔ يسحب آخر نسخة
+✔ يوقف الحاوية السابقة
+✔ يشغّل النسخة الجديدة
+-----------------------------
+🎓 الدرس 20 — Clean Architecture in .NET (Full Professional Structure)
+=======================
+Clean Architecture هو أهم نمط معماري لأي مشروع .NET كبير أو متوسط.
+بيساعدك تبني مشروع قابل للتطوير، قابل للاختبار، وسهل الصيانة.
+
+هنشرح:
+-------
+ليه نستخدم Clean Architecture
+شكل الطبقات الأربعة
+إنشاء مشروع فعلي
+طريقة التواصل بين الطبقات
+أمثلة للكود
+كيف ندمج EF Core و DTOs
+كيف نضيف Services و Use Cases
+
+🧠 1️⃣ ليه Clean Architecture؟
+✔ تفصل الكود لطبقات واضحة
+✔ تقلل الاعتماد بين الأجزاء (Decoupling)
+✔ تجعل Test أسهل
+✔ تجعل تغيير أي حاجة لا يكسر المشروع
+✔ تجعل الـ API مجرد "واجهة" وليست منطق العمل
+
+🏗 2️⃣ هيكل Clean Architecture في .NET
+Solution
+├── Domain
+│   ├── Entities
+│   ├── Interfaces
+│   └── Events
+├── Application
+│   ├── DTOs
+│   ├── Interfaces
+│   ├── Services
+│   └── UseCases
+├── Infrastructure
+│   ├── DbContext
+│   ├── Repositories
+│   └── EF Config
+└── API
+    ├── Controllers
+    ├── Middlewares
+    └── DI Registration
+
+⚠ المهم جدًا:
+الاعتماد يكون من الخارج للداخل وليس العكس
+API → Application → Domain
+Infrastructure → Application → Domain
+Domain → لا تعتمد على أي شيء
+-----------------------------
+🧩 3️⃣ الطبقات بالتفصيل
+🟦 1) Domain Layer (القلب)
+تحتوي:
+
+Entities (User, Product, Order…)
+Interfaces الأساسية (IRepository…)
+قواعد العمل (Business Rules)
+مثال Entity
+public class User
+{
+    public int Id { get; set; }
+    public string Name { get; set; }
+    public int Age { get; set; }
+}
+
+🟩 2) Application Layer (المنطق)
+تحتوي:
+DTOs
+Interfaces للخدمات
+Use Cases (AddUser, EditUser, Login…)
+مثال Use Case:
+
+public class CreateUserRequest
+{
+    public string Name { get; set; }
+    public int Age { get; set; }
+}
+
+public class CreateUserHandler
+{
+    private readonly IUserRepository _repo;
+
+    public CreateUserHandler(IUserRepository repo)
+    {
+        _repo = repo;
+    }
+
+    public async Task<int> Handle(CreateUserRequest request)
+    {
+        var user = new User
+        {
+            Name = request.Name,
+            Age = request.Age
+        };
+
+        await _repo.Add(user);
+        return user.Id;
+    }
+}
+
+🟥 3) Infrastructure Layer (التنفيذ الفعلي)
+هنا مكان:
+EF Core
+Repositories
+Http Clients
+Email Sender Implementation
+مثال Repo:
+
+using Microsoft.EntityFrameworkCore;
+
+public class UserRepository : IUserRepository
+{
+    private readonly AppDbContext _ctx;
+
+    public UserRepository(AppDbContext ctx)
+    {
+        _ctx = ctx;
+    }
+
+    public async Task Add(User user)
+    {
+        _ctx.Users.Add(user);
+        await _ctx.SaveChangesAsync();
+    }
+
+    public async Task<List<User>> GetAll()
+    {
+        return await _ctx.Users.ToListAsync();
+    }
+}
+
+🟨 4) API Layer
+تحتوي:
+Controllers
+Swagger
+Authorization
+Middlewares
+Registering DI
+مثال Controller:
+
+[ApiController]
+[Route("api/[controller]")]
+public class UsersController : ControllerBase
+{
+    private readonly CreateUserHandler _createHandler;
+    private readonly IUserRepository _repo;
+
+    public UsersController(CreateUserHandler createHandler, IUserRepository repo)
+    {
+        _createHandler = createHandler;
+        _repo = repo;
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Create(CreateUserRequest request)
+    {
+        var id = await _createHandler.Handle(request);
+        return Ok(new { id });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Get()
+    {
+        var users = await _repo.GetAll();
+        return Ok(users);
+    }
+}
+
+🔗 4️⃣ كيفية ربط الطبقات في Program.cs
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlite("Data Source=app.db"));
+
+// Application Layer
+builder.Services.AddTransient<CreateUserHandler>();
+
+// Infrastructure Layer
+builder.Services.AddScoped<IUserRepository, UserRepository>();
+
+
+🧪 6️⃣ لماذا Clean Architecture قوية؟
+✔ تقدر تعمل Unit Tests بسهولة
+✔ تقدر تغير DB من SQL إلى Mongo بدون تغيير الكود
+✔ تقدر تعمل API و Blazor و Console يستخدمون نفس Application Layer
+✔ أي Feature جديدة → Use Case جديد فقط
+==================================================
+
+🎓 الدرس 21 — CQRS + Mediator Pattern using MediatR في .NET
+
+هذا الدرس سيجعلك تبني مشروع احترافي جدًا مثل مشاريع الشركات الكبيرة.
+هنتعلم فيه:
+--------------------
+يعني إيه CQRS؟
+ليه نستخدمه مع Clean Architecture؟
+يعني إيه Mediator؟
+استخدام MediatR في فصل Command و Query
+كتابة Handlers احترافية
+تطبيق كامل على Create + Get
+
+🧠 1️⃣ يعني إيه CQRS ؟
+CQRS = Command and Query Responsibility Segregation
+معناها:
+نفصل عمليات الكتابة (Write) عن عمليات القراءة (Read).
+
+| النوع       | مثال                   | يحتوي منطق؟          |
+| ----------- | ---------------------- | -------------------- |
+| **Command** | Create, Update, Delete | نعم                  |
+| **Query**   | GetAll, GetById        | بسيط جدًا، بدون منطق |
+
+ليه نفصلهم؟
+--------------
+✔ الكود يبقى أوضح
+✔ يسهل عمل Scaling
+✔ يسهل عمل Cache للقراءات
+✔ يسهل الاختبار
+✔ يسهل عمل Performance Optimization
+
+🧩 2️⃣ يعني إيه Mediator Pattern؟
+--------------------------------
+هو نمط برمجي يجعل:
+كل طلب (Request) يتم توجيهه إلى Handler مسؤول عنه فقط.
+بدل أن Controller ينفذ المنطق مباشرة،
+يرسل "طلب" إلى Mediator
+وهو يختار Handler المناسب.
+
+
+📦 3️⃣ تثبيت MediatR
+dotnet add package MediatR
+dotnet add package MediatR.Extensions.Microsoft.DependencyInjection
+
+🏗 4️⃣ شكل المشروع بعد CQRS
+Application
+├── Commands
+│   └── Users
+│       ├── CreateUserCommand.cs
+│       └── CreateUserHandler.cs
+└── Queries
+    └── Users
+        ├── GetUsersQuery.cs
+        └── GetUsersHandler.cs
+
+🟦 5️⃣ مثال عملي — Command
+using MediatR;
+
+public class CreateUserCommand : IRequest<int>
+{
+    public string Name { get; set; }
+    public int Age { get; set; }
+}
+
+using MediatR;
+
+public class CreateUserHandler : IRequestHandler<CreateUserCommand, int>
+{
+    private readonly IUserRepository _repo;
+
+    public CreateUserHandler(IUserRepository repo)
+    {
+        _repo = repo;
+    }
+
+    public async Task<int> Handle(CreateUserCommand request, CancellationToken cancellationToken)
+    {
+        var user = new User
+        {
+            Name = request.Name,
+            Age = request.Age
+        };
+
+        await _repo.Add(user);
+        return user.Id;
+    }
+}
+
+🟩 6️⃣ مثال عملي — Query
+➤ GetUsersQuery.cs
+using MediatR;
+
+public class GetUsersQuery : IRequest<List<User>>
+{
+}
+
+➤ GetUsersHandler.cs
+using MediatR;
+
+public class GetUsersHandler : IRequestHandler<GetUsersQuery, List<User>>
+{
+    private readonly IUserRepository _repo;
+
+    public GetUsersHandler(IUserRepository repo)
+    {
+        _repo = repo;
+    }
+
+    public async Task<List<User>> Handle(GetUsersQuery request, CancellationToken cancellationToken)
+    {
+        return await _repo.GetAll();
+    }
+}
+
+🟨 7️⃣ استخدام CQRS في الـ Controller
+--------------------------------------
+[ApiController]
+[Route("api/[controller]")]
+public class UsersController : ControllerBase
+{
+    private readonly IMediator _mediator;
+
+    public UsersController(IMediator mediator)
+    {
+        _mediator = mediator;
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Create(CreateUserCommand command)
+    {
+        var id = await _mediator.Send(command);
+        return Ok(new { id });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Get()
+    {
+        var users = await _mediator.Send(new GetUsersQuery());
+        return Ok(users);
+    }
+}
+
+🛠 8️⃣ تفعيل MediatR في Program.cs
+builder.Services.AddMediatR(typeof(CreateUserCommand));
+-----------------------------------
+🎓 الدرس 22 — Fluent Validation + MediatR Pipeline Behaviors
+(Automatic Validation for Commands)
+بعد ما استخدمنا CQRS + MediatR، دلوقتي هنعمل Validation احترافي:
+دون تكرار
+بدون لخبطة
+بدون وضع الـ Validation داخل الـ Controller
+بدون وضع الـ Validation داخل Handlers
+هنستخدم:
+---------
+✔ FluentValidation
+✔ MediatR Pipeline Behaviors
+
+🧰 1️⃣ تثبيت الحزم
+في Layer: Application
+----------------------
+dotnet add package FluentValidation
+dotnet add package FluentValidation.DependencyInjectionExtensions
+dotnet add package MediatR
+dotnet add package MediatR.Extensions.Microsoft.DependencyInjection
+
+🧩 2️⃣ إنشاء Validator لكل Command
+نفس مثال CreateUserCommand
+public class CreateUserCommand : IRequest<int>
+{
+    public string Name { get; set; }
+    public int Age { get; set; }
+}
+------------
+Validator
+using FluentValidation;
+
+public class CreateUserValidator : AbstractValidator<CreateUserCommand>
+{
+    public CreateUserValidator()
+    {
+        RuleFor(x => x.Name)
+            .NotEmpty().WithMessage("Name is required")
+            .MinimumLength(3);
+
+        RuleFor(x => x.Age)
+            .GreaterThanOrEqualTo(18).WithMessage("Age must be 18+");
+    }
+}
+
+----------------
+🔗 3️⃣ إنشاء Pipeline Behavior للـ Validation
+-----------------------------------------
+Pipeline Behavior = فلتر يمر عليه كل Command قبل ما يروح للـ Handler.
+إنشئ ملف جديد:
+ValidationBehavior.cs
+using FluentValidation;
+using MediatR;
+
+public class ValidationBehavior<TRequest, TResponse>
+      : IPipelineBehavior<TRequest, TResponse>
+      where TRequest : IRequest<TResponse>
+{
+    private readonly IEnumerable<IValidator<TRequest>> _validators;
+
+    public ValidationBehavior(IEnumerable<IValidator<TRequest>> validators)
+    {
+        _validators = validators;
+    }
+
+    public async Task<TResponse> Handle(TRequest request,
+                                        RequestHandlerDelegate<TResponse> next,
+                                        CancellationToken cancellationToken)
+    {
+        if (_validators.Any())
+        {
+            var context = new ValidationContext<TRequest>(request);
+
+            var results = await Task.WhenAll(
+                _validators.Select(v => v.ValidateAsync(context))
+            );
+
+            var failures = results
+                .SelectMany(r => r.Errors)
+                .Where(f => f != null)
+                .ToList();
+
+            if (failures.Any())
+                throw new ValidationException(failures);
+        }
+
+        return await next();
+    }
+}
+
+أي خطأ Validation هيعمل Exception تلقائيًا قبل وصول الـ Command للي Handler.
+
+----------
+⚙️ 4️⃣ تسجيل كل شيء في Program.cs
+في مشروع API:
+using FluentValidation;
+using MediatR;
+
+// MediatR
+builder.Services.AddMediatR(typeof(CreateUserCommand));
+
+// Register Validators
+builder.Services.AddValidatorsFromAssembly(typeof(CreateUserCommand).Assembly);
+
+// Register Pipeline Behavior
+builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+
+اللي يحصل:
+-------------
+MediatR يستقبل الـ Command
+Pipeline Behavior يشغّل كل Validators
+Validator يكتشف errors
+MediatR يرمي ValidationException
+API ترجع Response فيه الأخطاء
+بدون ما Handler يشتغل أصلاً ✔
+بدون ما Controller يكتب شروط ✔
+بدون ما نكرّر كود ✔
+
+-------------------------------------------------------
+🎓 الدرس 23 — Global Error Handling + Custom API Response Middleware
+=======================================================
+(حماية + تنظيم الأخطاء + Logging محترف)
+في المشاريع الكبيرة، مستحيل تسيب الأخطاء تظهر عشوائيًا.
+لازم يكون عندك:
+--------------
+✔ شكل ثابت للأخطاء
+✔ Handling مركزي
+✔ Logging
+✔ إخفاء الأخطاء الداخلية في الإنتاج
+✔ إظهار التفاصيل أثناء التطوير
+
+🎯 أهداف الدرس
+-------
+Exception Middleware
+Custom Error Response Shape
+Handling ValidationException (FluentValidation)
+Handling NotFoundException أو Business Exceptions
+Logging للأخطاء
+
+🧱 1️⃣ إنشاء API Error Response استاندرد
+إنشئ ملف في API Layer:
+ApiErrorResponse.cs
+public class ApiErrorResponse
+{
+    public int StatusCode { get; set; }
+    public string Message { get; set; }
+    public List<string>? Errors { get; set; }
+}
+
+🧩 2️⃣ إنشاء Global Exception Middleware
+ExceptionMiddleware.cs
+using System.Net;
+using System.Text.Json;
+using FluentValidation;
+
+public class ExceptionMiddleware
+{
+    private readonly RequestDelegate _next;
+    private readonly ILogger<ExceptionMiddleware> _logger;
+    private readonly IHostEnvironment _env;
+
+    public ExceptionMiddleware(RequestDelegate next,
+                               ILogger<ExceptionMiddleware> logger,
+                               IHostEnvironment env)
+    {
+        _next = next;
+        _logger = logger;
+        _env = env;
+    }
+
+    public async Task InvokeAsync(HttpContext context)
+    {
+        try
+        {
+            await _next(context);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, ex.Message);
+
+            var response = context.Response;
+            response.ContentType = "application/json";
+
+            ApiErrorResponse errorResponse;
+
+            switch (ex)
+            {
+                case ValidationException vEx:
+                    response.StatusCode = (int)HttpStatusCode.BadRequest;
+                    errorResponse = new ApiErrorResponse
+                    {
+                        StatusCode = response.StatusCode,
+                        Message = "Validation Error",
+                        Errors = vEx.Errors.Select(e => e.ErrorMessage).ToList()
+                    };
+                    break;
+
+                default:
+                    response.StatusCode = (int)HttpStatusCode.InternalServerError;
+                    errorResponse = new ApiErrorResponse
+                    {
+                        StatusCode = response.StatusCode,
+                        Message = _env.IsDevelopment()
+                                ? ex.Message
+                                : "Something went wrong"
+                    };
+                    break;
+            }
+
+            var json = JsonSerializer.Serialize(errorResponse);
+            await response.WriteAsync(json);
+        }
+    }
+}
+
+🧵 3️⃣ إضافة Middleware في Program.cs
+----------------------------
+app.UseMiddleware<ExceptionMiddleware>();
+ضيفه قبل:
+app.MapControllers();
+
+🧠 6️⃣ ليه نحتاج Global Exception؟
+
+✔ يمنع خروج StackTrace للمستخدم
+✔ يمنع تكرار Try-Catch في كل Controller
+✔ Logging مركزي
+✔ Custom Messages
+✔ تعامل خاص مع Validation
+✔ واجهة ثابتة لواجهة الـ Frontend
+
+💡 إضافات اختياريّة (هنشرحها لاحقًا)
+
+NotFoundException مع Status Code = 404
+UnauthorizedException مع Status Code = 401
+BusinessException خاص بمشروعك
+تحويل كل Exceptions إلى نفس الـ Shape
+Logging إلى ELK أو Serilog
+---------------------------------
